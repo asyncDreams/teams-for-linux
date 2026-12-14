@@ -7,6 +7,12 @@ const AvatarCache = require("./avatarCache");
 const ICON_FETCH_TIMEOUT_MS = 1000;
 const MAX_ICON_BYTES = 5 * 1024 * 1024;
 
+// Electron's Notification is only weakly held by V8. Once the JS object is
+// collected the native notification loses its delegate, so a click from the
+// GNOME or KDE notification list, after the banner has gone, does nothing
+// (issue #3121). Keep a bounded set of live notifications instead.
+const MAX_TRACKED_NOTIFICATIONS = 50;
+
 const USER_STATUS = {
   UNKNOWN: -1,
   AVAILABLE: 1,
@@ -50,6 +56,7 @@ class NotificationService {
   #avatarCache;
   #graphApiClient;
   #historyService;
+  #liveNotifications = new Map();
 
   constructor(soundPlayer, config, mainWindow, getUserStatus, graphApiClient = null, historyService = null) {
     this.#soundPlayer = soundPlayer;
@@ -400,6 +407,8 @@ class NotificationService {
       };
 
       notification.on("click", () => {
+        // Electron destroys the native notification after a click.
+        this.#liveNotifications.delete(notificationId);
         console.debug("[NOTIFICATIONS] Parsed notification clicked", {
           kind,
           hasDeepLink: !!deepLink,
@@ -478,6 +487,7 @@ class NotificationService {
       }
 
       notification.on("close", () => {
+        this.#liveNotifications.delete(notificationId);
         console.debug("[NOTIFICATIONS] Parsed notification dismissed", { kind, notificationId });
         const win = this.#mainWindow.getWindow();
         if (!win || win.isDestroyed()) return;
@@ -486,6 +496,7 @@ class NotificationService {
         webContents.send("notification-closed", notificationId);
       });
 
+      this.#keepAlive(notificationId, notification);
       notification.show();
 
       const totalTime = Date.now() - startTime;
@@ -554,6 +565,7 @@ class NotificationService {
       const notification = new Notification(notificationConfig);
 
       notification.on("click", () => {
+        this.#liveNotifications.delete(options.notificationId);
         const clickAction = this.#config.notifications?.electron?.clickAction ?? "show";
         console.debug(`[NOTIFICATIONS] Notification clicked, clickAction=${clickAction}`);
         if (clickAction === "none") return;
@@ -563,6 +575,7 @@ class NotificationService {
       });
 
       notification.on("close", () => {
+        this.#liveNotifications.delete(options.notificationId);
         console.debug("[NOTIFICATIONS] Notification dismissed by system");
         const win = this.#mainWindow.getWindow();
         if (!win || win.isDestroyed()) return;
@@ -571,6 +584,7 @@ class NotificationService {
         webContents.send("notification-closed", options.notificationId);
       });
 
+      this.#keepAlive(options.notificationId, notification);
       notification.show();
 
       const totalTime = Date.now() - startTime;
@@ -585,6 +599,14 @@ class NotificationService {
         elapsedMs: Date.now() - startTime,
         suggestion: "Check if notification permissions are granted or icon data is valid",
       });
+    }
+  }
+
+  #keepAlive(id, notification) {
+    if (!id) return;
+    this.#liveNotifications.set(id, notification);
+    if (this.#liveNotifications.size > MAX_TRACKED_NOTIFICATIONS) {
+      this.#liveNotifications.delete(this.#liveNotifications.keys().next().value);
     }
   }
 

@@ -182,3 +182,6 @@ function argv(configPath, appVersion) {
 }
 
 exports = module.exports = argv;
+// Exposed so the Settings menu opens the very file this module reads, without
+// a second copy of the "config.json" literal drifting from this one.
+module.exports.getConfigFilePath = getConfigFilePath;

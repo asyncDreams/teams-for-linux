@@ -546,6 +546,9 @@ module.exports = {
             file: {
               level: false,
             },
+            ipc: {
+              level: false,
+            },
           },
         },
         describe:
@@ -561,6 +564,11 @@ module.exports = {
             type: "string|boolean",
             describe:
               "electron-log level for the file transport (error/warn/info/verbose/debug/silly); false (the default) disables file logging.",
+          },
+          "transports.ipc.level": {
+            type: "string|boolean",
+            describe:
+              "electron-log level for the IPC transport (error/warn/info/verbose/debug/silly); false (the default) disables forwarding main-process logs to renderer DevTools.",
           },
         },
         applyMode: "restart",

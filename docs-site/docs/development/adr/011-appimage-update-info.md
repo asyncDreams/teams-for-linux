@@ -19,7 +19,7 @@ Teams for Linux distributes AppImage builds for Linux users. A feature request (
 **Key Constraints:**
 
 1. **electron-builder Limitation**: electron-builder uses its own proprietary update mechanism ([electron-updater](https://www.electron.build/auto-update.html)) instead of the standard [AppImage update information specification](https://github.com/AppImage/AppImageSpec/blob/master/draft.md#update-information)
-2. **Multiple Architectures**: Need to support x86_64, arm64, and armv7l builds
+2. **Multiple Architectures**: Need to support x86_64 and arm64 builds
 3. **CI Integration**: Solution must work in GitHub Actions environment (no FUSE available)
 4. **Backward Compatibility**: Must not break existing electron-updater in-app update mechanism
 
@@ -38,7 +38,7 @@ Without embedded update information:
 
 ### Implementation
 
-Added two new steps to each Linux build job (`linux_x64`, `linux_arm64`, `linux_arm`) in `.github/workflows/build.yml`:
+Added two new steps to each Linux build job (`linux_x64`, `linux_arm64`) in `.github/workflows/build.yml`:
 
 1. **Add AppImage update info** - Downloads appimagetool, extracts the AppImage, and repacks with embedded update info
 2. **Upload to release** - Uses `gh release upload --clobber` to upload modified AppImage and generated `.zsync` file
@@ -55,7 +55,6 @@ gh-releases-zsync|IsmaelMartinez|teams-for-linux|latest|teams-for-linux-*<arch>*
 |--------------|----------|---------|
 | x86_64 | `x86_64` | `*x86_64*.AppImage.zsync` |
 | arm64 | `aarch64` | `*arm64*.AppImage.zsync` |
-| armv7l | `armhf` | `*armv7l*.AppImage.zsync` |
 
 ### CI Compatibility
 

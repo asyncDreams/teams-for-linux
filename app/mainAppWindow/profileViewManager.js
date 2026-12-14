@@ -92,6 +92,7 @@ class ProfileViewManager {
   #chromeView = null;
   #chromeExpanded = false; // dropdown open (transient)
   #setExpandedHandler = null;
+  #setTitleOverride;
 
   /**
    * @param {Electron.BrowserWindow} window  Main app window
@@ -102,12 +103,17 @@ class ProfileViewManager {
    *   Binds the in-app screen-share picker to a session. Called for each
    *   profile view's partition session so multi-account screen-share
    *   matches Profile 0's behaviour (#2529).
+   * @param {(title: string|null) => void} [setTitleOverride]
+   *   Sets the window title from the active profile view's page title, or
+   *   hands it back to the root window (Profile 0) with null. Electron only
+   *   mirrors the root webContents' title onto the window (#3069).
    */
-  constructor(window, profilesManager, config, bindDisplayMediaHandler) {
+  constructor(window, profilesManager, config, bindDisplayMediaHandler, setTitleOverride = () => {}) {
     this.#window = window;
     this.#profilesManager = profilesManager;
     this.#config = config;
     this.#bindDisplayMediaHandler = bindDisplayMediaHandler;
+    this.#setTitleOverride = setTitleOverride;
   }
 
   initialize() {
@@ -338,6 +344,7 @@ class ProfileViewManager {
     } else {
       this.#hideAllOverlays();
       this.#raiseChrome();
+      this.#setTitleOverride(null);
     }
     this.#pushSwitcherState();
   }
@@ -368,6 +375,13 @@ class ProfileViewManager {
 
     this.#views.set(profile.id, view);
     this.#applyBounds(view);
+
+    // Only the active profile's title reaches the window (#3069).
+    view.webContents.on("page-title-updated", (_event, title) => {
+      if (this.#profilesManager.getActive()?.id === profile.id) {
+        this.#setTitleOverride(title);
+      }
+    });
 
     const url = profile.url || this.#config.url;
     view.webContents.loadURL(url, {
@@ -411,6 +425,7 @@ class ProfileViewManager {
       // stays put (it's not in #views) and is re-raised below.
       this.#hideAllOverlays();
       this.#raiseChrome();
+      this.#setTitleOverride(null);
       return;
     }
     this.#hideAllOverlays();
@@ -421,6 +436,7 @@ class ProfileViewManager {
         { profileId: profile.id }
       );
       this.#raiseChrome();
+      this.#setTitleOverride(null);
       return;
     }
     this.#applyBounds(view);
@@ -428,6 +444,7 @@ class ProfileViewManager {
     // Adding the profile view puts it on top; re-raise the pill so it stays
     // above the active content.
     this.#raiseChrome();
+    this.#setTitleOverride(view.webContents.getTitle());
   }
 
   #hideAllOverlays() {

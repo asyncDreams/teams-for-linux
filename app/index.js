@@ -20,6 +20,7 @@ const { NextMeetingPoller } = require("./graphApi/nextMeetingPoller");
 const { CalendarDeltaSync, registerCalendarPanelHandlers } = require("./graphApi/calendarDeltaSync");
 const { MailPoller } = require("./graphApi/mailPoller");
 const { validateIpcChannel, allowedChannels } = require("./security/ipcValidator");
+const { runIpcListener } = require("./utils/ipcListener");
 const { sanitize: sanitizePii } = require("./utils/logSanitizer");
 const { register: registerGlobalShortcuts, sendKeyboardEventToWindow } = require("./globalShortcuts");
 const CommandLineManager = require("./startup/commandLine");
@@ -287,7 +288,7 @@ if (gotTheLock) {
         console.error(`[IPC Security] Rejected event for channel: ${channel}`);
         return;
       }
-      return handler(event, ...args);
+      return runIpcListener(channel, handler, event, args);
     });
   };
 
@@ -297,7 +298,7 @@ if (gotTheLock) {
         console.error(`[IPC Security] Rejected event for channel: ${channel}`);
         return;
       }
-      return handler(event, ...args);
+      return runIpcListener(channel, handler, event, args);
     });
   };
 
@@ -917,7 +918,8 @@ async function handleAppReady() {
           mainWindow,
           profilesManager,
           config,
-          mainAppWindow.bindDisplayMediaHandler
+          mainAppWindow.bindDisplayMediaHandler,
+          mainAppWindow.setTitleOverride
         );
         profileViewManager.initialize();
         await profileViewManager.bootstrapProfileZeroIfNeeded();

@@ -5,6 +5,7 @@ const {
   clipboard,
   dialog,
   ipcMain,
+  shell,
 } = require("electron");
 const fs = require("node:fs"),
   path = require("node:path");
@@ -190,7 +191,55 @@ class Menus {
       this.window.focus();
     }
 
-    this.connectionManager.refresh();
+    // An explicit user reload always reloads, even when the page looks healthy.
+    this.connectionManager.refresh(true);
+  }
+
+  // Opens config.json in the user's default editor. The file usually does not
+  // exist, and shell.openPath on a missing path just returns an error string,
+  // so an empty stub is written first. That also gives the user something to
+  // edit rather than an empty buffer they have to save into the right place.
+  async openConfigFile() {
+    const configFile = this.configGroup.configFilePath;
+    try {
+      if (!fs.existsSync(configFile)) {
+        fs.mkdirSync(path.dirname(configFile), { recursive: true });
+        fs.writeFileSync(configFile, "{}\n");
+      }
+    } catch (err) {
+      this.#reportOpenFailure("config file", configFile, err.message);
+      return;
+    }
+    await this.#openPath("config file", configFile);
+  }
+
+  async openConfigFolder() {
+    await this.#openPath("config folder", this.configGroup.configPath);
+  }
+
+  // shell.openPath resolves to an empty string on success and to the reason as
+  // a string on failure. It does not reject, so the result has to be checked.
+  async #openPath(what, target) {
+    let reason;
+    try {
+      reason = await shell.openPath(target);
+    } catch (err) {
+      reason = err.message;
+    }
+    if (reason) {
+      this.#reportOpenFailure(what, target, reason);
+    }
+  }
+
+  #reportOpenFailure(what, target, reason) {
+    // The target is a user-home path, so only the kind of failure is logged.
+    // The path and OS reason stay in the dialog the user just opened.
+    console.error("[CONFIG] Failed to open config location", { what, failed: true });
+    dialog.showMessageBoxSync(this.window, {
+      message: `Could not open the ${what}.\n\n${target}\n\n${reason}`,
+      title: "Open config",
+      type: "error",
+    });
   }
 
   debug() {
@@ -582,17 +631,23 @@ class Menus {
     this.window.webContents.executeJavaScript(script, true).catch(() => {});
   }
 
-  joinMeeting() {
+  async joinMeeting() {
     let clipboardText = '';
     try {
-      clipboardText = clipboard.readText();
+      // Electron 44 moved the clipboard module onto the W3C Clipboard API, so
+      // readText() resolves rather than returns (#2995).
+      clipboardText = await clipboard.readText();
     } catch (error) {
       console.error('Error reading clipboard:', error);
     }
 
-    this.joinMeetingDialog.show(clipboardText, (meetingUrl) => {
-      this.joinMeetingWithUrl(meetingUrl);
-    });
+    try {
+      this.joinMeetingDialog.show(clipboardText, (meetingUrl) => {
+        this.joinMeetingWithUrl(meetingUrl);
+      });
+    } catch {
+      console.error('[JOIN_MEETING] Failed to open the join meeting dialog');
+    }
   }
 
   async joinMeetingWithUrl(meetingUrl) {
@@ -857,7 +912,11 @@ function addTextEditMenuItems(params, menu, menus) {
     menu.append(
       new MenuItem({
         label: "Copy",
-        click: () => clipboard.writeText(params.linkURL),
+        click: () => {
+          // writeText() also returns a Promise in Electron 44; a failed copy
+          // must not become an unhandled rejection.
+          clipboard.writeText(params.linkURL).catch(() => {});
+        },
       })
     );
   }
