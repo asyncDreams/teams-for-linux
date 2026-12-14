@@ -1,5 +1,29 @@
 # Changelog
 
+## [2.17.0](https://github.com/asyncDreams/teams-for-linux/compare/2.16.0...v2.17.0) (2026-12-14)
+
+
+### Features
+
+* **graphApi:** delta calendar sync, calendar panel, and mail preview notifications ([b542a03](https://github.com/asyncDreams/teams-for-linux/commit/b542a03a8ff457089a4f6120ff48c8f4b9308742))
+* **graphApi:** meeting quick actions — accept/tentative/decline in the calendar panel ([82c4f61](https://github.com/asyncDreams/teams-for-linux/commit/82c4f610f961751d35822701294569127ed892b5))
+* **graphApi:** next-meeting tray surface consuming the calendar-view channel ([bbc6bf5](https://github.com/asyncDreams/teams-for-linux/commit/bbc6bf5b01b08fae3ca192a6e7636d66d1a2f94f))
+* **graphApi:** request resilience — 429/Retry-After, idempotent 5xx retry, one-shot 401 refresh ([31706d2](https://github.com/asyncDreams/teams-for-linux/commit/31706d230bdd106544a80cd8ba44b9250ebae7bb))
+* **mainAppWindow:** pop out in-page call/meeting joins by default ([2646983](https://github.com/asyncDreams/teams-for-linux/commit/26469836d74dd6306042ae8a639cf6ed8f7a71d9))
+* **mainAppWindow:** pop-out meeting windows — native-Teams-style joins ([83a231e](https://github.com/asyncDreams/teams-for-linux/commit/83a231e1899344b88c174998342249431a8889f8))
+* **settings:** in-app configuration UI — Settings → Configuration window ([73f279b](https://github.com/asyncDreams/teams-for-linux/commit/73f279bcbf0773976cd58831567058eecc7e5fc0))
+
+
+### Bug Fixes
+
+* **mainAppWindow:** reliably restore hidden/minimized main window ([539c4a2](https://github.com/asyncDreams/teams-for-linux/commit/539c4a2612f44b360e3ed0d5032553c44b9bff0f))
+
+
+### Code Improvements
+
+* **browser:** declarative module registry for preload init ([#190](https://github.com/asyncDreams/teams-for-linux/issues/190)… ([50a31cd](https://github.com/asyncDreams/teams-for-linux/commit/50a31cd2d0293f62527a55d92653cec2d6d9ec2a))
+* **browser:** declarative module registry for preload init ([#1902](https://github.com/asyncDreams/teams-for-linux/issues/1902) guard) ([c685248](https://github.com/asyncDreams/teams-for-linux/commit/c6852486ec4f29eac19b08d68777df1543d68d12))
+
 ## [2.16.0](https://github.com/IsmaelMartinez/teams-for-linux/compare/v2.15.0...v2.16.0) (2026-08-14)
 
 
