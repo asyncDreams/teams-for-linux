@@ -109,13 +109,17 @@ describe('classifyOpenUrl', () => {
     assert.equal(classifyOpenUrl('otter://callback?code=abc'), 'external');
     assert.equal(classifyOpenUrl('msteams://l/meetup-join/abc'), 'external');
     assert.equal(classifyOpenUrl('mailto:user@example.com'), 'external');
+    assert.equal(classifyOpenUrl('tel:+15551234567'), 'external');
+    assert.equal(classifyOpenUrl('sip:user@example.com'), 'external');
   });
 
-  it('denies dangerous and unparseable urls', () => {
+  it('denies dangerous, unregistered and unparseable urls', () => {
     assert.equal(classifyOpenUrl('javascript:alert(1)'), 'deny');
     assert.equal(classifyOpenUrl('file:///etc/passwd'), 'deny');
     assert.equal(classifyOpenUrl('data:text/html,hi'), 'deny');
     assert.equal(classifyOpenUrl('about:blank'), 'deny');
+    assert.equal(classifyOpenUrl('ms-settings:privacy'), 'deny');
+    assert.equal(classifyOpenUrl('slack://channel'), 'deny');
     assert.equal(classifyOpenUrl('not a url'), 'deny');
     assert.equal(classifyOpenUrl(null), 'deny');
     assert.equal(classifyOpenUrl(''), 'deny');

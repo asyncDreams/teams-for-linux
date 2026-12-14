@@ -24,6 +24,9 @@ const BrowserWindowManager = require("../mainAppWindow/browserWindowManager");
 const os = require("node:os");
 const path = require("node:path");
 const teamsHosts = require("../config/defaults");
+const { isSafeExternalUrl, schemeOf } = require("../utils/externalUrl");
+const { formatWindowTitle } = require("../utils/windowTitle");
+const { openHiddenAuthWindow } = require("./hiddenAuthWindow");
 
 const DEFAULT_SCREEN_SHARING_THUMBNAIL_CONFIG = {
   enabled: true,
@@ -48,6 +51,9 @@ let streamSelector;
 let screenSharingService = null;
 let connectionManager = null;
 let menus = null;
+// Page title of the multi-account profile view currently shown over the root
+// window, or null while Profile 0 owns the title (see setTitleOverride).
+let titleOverride = null;
 
 const isMac = os.platform() === "darwin";
 
@@ -856,6 +862,8 @@ exports.getWindow = function () {
   return window;
 };
 
+exports.setTitleOverride = setTitleOverride;
+
 exports.bindDisplayMediaHandler = bindDisplayMediaHandler;
 
 exports.setQuickChatManager = function (quickChatManager) {
@@ -1193,12 +1201,13 @@ function onBeforeRequestHandler(details, callback) {
     triggerPopupRecovery('Login navigation from about:blank popup intercepted');
     callback({ cancel: true });
   } else {
-    // Open request in hidden child window for authentication
-    const child = new BrowserWindow({ parent: window, show: false });
-    child.loadURL(details.url);
-    child.once("ready-to-show", () => {
-      child.destroy();
-    });
+    // Open request in hidden child window for authentication. The window is
+    // closed on paint, main-frame failure, rejected load, a started download or
+    // a timeout, so a hidden refresh cannot outlive its request (#3333).
+    openHiddenAuthWindow(
+      () => new BrowserWindow({ parent: window, show: false }),
+      details.url
+    );
 
     aboutBlankRequestCount -= 1;
     callback({ cancel: true });
@@ -1341,8 +1350,31 @@ function onNewWindow(details) {
   return secureOpenLink(details);
 }
 
-function onPageTitleUpdated(_event, title) {
+function onPageTitleUpdated(event, title) {
   window.webContents.send("page-title", title);
+  // While another profile's view is shown its title owns the window, so
+  // Profile 0's background updates must not replace it (#3069).
+  if (titleOverride !== null) {
+    event.preventDefault();
+    return;
+  }
+  // The appTitle option lets users tell multiple instances apart in taskbars
+  // and Alt+Tab. The default leaves Electron mirroring document.title.
+  const windowTitle = formatWindowTitle(title, config.appTitle);
+  if (windowTitle !== title) {
+    event.preventDefault();
+    window.setTitle(windowTitle);
+  }
+}
+
+// Multi-account: ProfileViewManager passes the active profile view's page
+// title, or null when Profile 0 (the root webContents) is shown again. A null
+// while Profile 0 already owns the title leaves it alone.
+function setTitleOverride(title) {
+  if (title === null && titleOverride === null) return;
+  titleOverride = title;
+  if (!window || window.isDestroyed()) return;
+  window.setTitle(formatWindowTitle(title ?? window.webContents.getTitle(), config.appTitle));
 }
 
 function onNavigationChanged() {
@@ -1494,8 +1526,25 @@ function secureOpenLink(details) {
 }
 
 function openInBrowser(details) {
+  // A page controls the URL. Only hand the operating system schemes it is
+  // meant to open; file: and installer handlers would run whatever is
+  // registered for them without asking (#3240).
+  if (!isSafeExternalUrl(details.url)) {
+    console.warn("[LINK] Refused to open an external link", {
+      scheme: schemeOf(details.url) || "unparseable",
+    });
+    return;
+  }
+
   if (config.defaultURLHandler.trim() === "") {
-    shell.openExternal(details.url);
+    // A scheme with no handling app rejects; uncaught, that reaches the
+    // process-wide unhandledRejection handler and exits the app (#3049).
+    // Only the scheme is logged: the OS error message can echo the URL.
+    shell.openExternal(details.url).catch(() => {
+      console.error("[LINK] Could not open link externally", {
+        scheme: schemeOf(details.url) || "unparseable",
+      });
+    });
   } else {
     execFile(
       config.defaultURLHandler.trim(),

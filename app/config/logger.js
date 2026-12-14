@@ -19,7 +19,25 @@ function mergeWith(target, source, customizer) {
   return target;
 }
 
+const DEFAULT_LOG_LEVELS = [
+  "error",
+  "warn",
+  "info",
+  "verbose",
+  "debug",
+  "silly",
+];
+
 exports.init = function (config) {
+  // electron-log defaults transports.ipc.level to "silly" when the app is not
+  // packaged, so dev runs forward every main-process log to the renderer. That
+  // leaks logs into DevTools and produces a disposed-RenderFrame warning loop
+  // on shutdown. Reset it before applying config; only an explicit valid level
+  // re-enables IPC forwarding (#3340).
+  if (log.transports?.ipc) {
+    log.transports.ipc.level = false;
+  }
+
   if (config) {
     if (config === "console") {
       console.debug("Initialising logger the default console");
@@ -31,6 +49,15 @@ exports.init = function (config) {
       mergeWith(log, config, (obj, src) =>
         typeof obj === "function" ? Object.assign(obj, src) : undefined,
       );
+      // Only a valid, explicit level name may enable the IPC transport; values
+      // such as true or a typo fail open in electron-log and forward all logs.
+      const ipcTransport = log.transports?.ipc;
+      if (ipcTransport) {
+        const validLevels = Array.isArray(log.levels) ? log.levels : DEFAULT_LOG_LEVELS;
+        if (typeof ipcTransport.level !== "string" || !validLevels.includes(ipcTransport.level)) {
+          ipcTransport.level = false;
+        }
+      }
       log.initialize();
 
       // Add PII sanitization hook to all log transports

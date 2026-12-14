@@ -6,6 +6,8 @@ Handles native desktop notifications and notification sounds for Teams.
 
 Manages OS notifications and sound playback based on user status and configuration.
 
+Each shown notification is kept in a bounded in-memory map until it is clicked or closed. Electron's `Notification` is weakly held by V8; without the map a click from the notification list after the banner disappears would do nothing.
+
 **Dependencies:**
 - `soundPlayer` - Audio player instance (NodeSound)
 - `config` - Application configuration

@@ -1,5 +1,7 @@
 'use strict';
 
+const { isSafeExternalUrl } = require('../utils/externalUrl');
+
 const DEFAULT_REDIRECT_HOST = 'chromiumapp.org';
 const EXTENSION_ID_PATTERN = /^[a-p]{32}$/;
 const DENIED_PROTOCOLS = new Set(['file:', 'javascript:', 'data:', 'about:']);
@@ -139,9 +141,10 @@ function isAuthCompleteHost(url, hosts = []) {
  * - 'auth': https (or loopback http) -> open in-app in the Teams partition so
  *   the OAuth session lands where the extension can use it.
  * - 'extension': chrome-extension:// -> open in-app.
- * - 'external': a custom scheme (otter://, msteams://, mailto:) -> hand to the
- *   OS so the native handler (e.g. the Otter desktop app) can complete the flow.
- * - 'deny': dangerous or unparseable URLs.
+ * - 'external': a scheme the OS may open (https/http, mailto, tel, sip,
+ *   msteams, web+msteams) or Otter's own otter:// callback -> hand to the OS so
+ *   the native handler can complete the flow.
+ * - 'deny': dangerous, unparseable or unregistered-scheme URLs.
  * @param {*} url
  * @returns {'auth'|'extension'|'external'|'deny'}
  */
@@ -160,7 +163,11 @@ function classifyOpenUrl(url) {
     return LOOPBACK_HOSTS.has(parsed.hostname) ? 'auth' : 'deny';
   }
   if (DENIED_PROTOCOLS.has(protocol)) return 'deny';
-  return 'external';
+  // Otter's desktop callback is the one extension-specific scheme the app
+  // hands to the OS; every other scheme goes through the shared allowlist so
+  // this path cannot drift from the new-window handler (#3240).
+  if (protocol === 'otter:') return 'external';
+  return isSafeExternalUrl(url) ? 'external' : 'deny';
 }
 
 /**
